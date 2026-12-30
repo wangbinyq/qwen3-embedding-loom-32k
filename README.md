@@ -2,22 +2,23 @@
 
 [Measurements](PERFORMANCE.md) · [Changes and attribution](NOTICE) · [Apache-2.0](LICENSE)
 
-Run Qwen3-Embedding-0.6B on an AMD GPU with the original **Q8_0 GGUF**. This is the **strict** implementation tested on a Ryzen AI Max+ 395 with Radeon 8060S graphics (gfx1151). It exposes an OpenAI-compatible `POST /v1/embeddings` endpoint on loopback.
+Run Qwen3-Embedding-0.6B on an AMD GPU with the original **Q8_0 GGUF**. This revision (`f7730fdb`) preserves strict row isolation and was tested on a Ryzen AI Max+ 395 with Radeon 8060S graphics (gfx1151). It exposes an OpenAI-compatible `POST /v1/embeddings` endpoint on loopback.
 
 - **32,768 tokens** per input and per batch, including the final EOS. Send 1–64 rows.
 - Full causal attention over each row. Last-token pooling with L2 normalization of the requested 1–1,024 dimensions.
 - Separate single-row and multi-row programs. Packed attention starts each row at its own origin and never reads an adjacent row's keys or values.
-- No weight conversion. The checkpoint and tokenizer are downloaded separately or supplied locally. Git contains the programs, manifests, documentation and test tools.
+- No requantization. The GPU rearranges the existing Q8_0 blocks at load time. The checkpoint and tokenizer are downloaded separately or supplied locally. Git contains the programs, manifests, documentation and test tools.
 
-The [performance report](PERFORMANCE.md) separates a previous paired benchmark from fresh measurements of this exact implementation. Results depend on system load. Other GPU targets have not been validated.
+The [performance report](PERFORMANCE.md) compares this revision with its strict predecessor in the same run. At 32,768 tokens the median was **6.483 s** across six direct requests, compared with 8.196 s for the predecessor. Results depend on system load. Other GPU targets have not been validated.
 
 ## 1. Install
 
 Use Linux x86-64 with an AMD GPU accessible to Loom's `rdna://` backend. The tested HRX Loom 0.3.0 wheel targets glibc 2.39 or newer and requires Python 3.12+. These instructions use Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/wangbinyq/qwen3-embedding-loom-32k.git
-cd qwen3-embedding-loom-32k
+# Start in the root of this source checkout. Verify the exact revision.
+printf '%s  %s\n' f7730fdb9c7afac30b89c589e622475732693c48a8b6fa6eaee66c1fc8457b9d program/embed_gpu.loom \
+  87c3d124e81ee9bedba33669878f5e3b90f6da5112249cfdb1e821e7045d6778 model.json.lock | sha256sum -c -
 uv venv --python 3.14 .venv
 . .venv/bin/activate
 UV_HTTP_TIMEOUT=420 uv pip install --only-binary :all: -r requirements.txt
@@ -89,9 +90,11 @@ The server does not prepend instructions to queries. When an instruction is want
 
 ## Changes from the upstream 4K package
 
-The modified model card and lock cover the 32K programs. The control and preparation code now chooses one of twelve capacity buckets for each of two paths. Both retain the original Q8_0 block format, causal semantics and normalized last-token embeddings. They add compensated rotary position calculations.
+The model card and lock cover four complete Loom sources. Loom compiles these files directly. No code generator is needed to assemble or run the package. Both the single-row and packed paths use twelve capacity buckets, causal attention, compensated rotary position calculations and normalized last-token embeddings.
 
-Single-row attention stores K/V by head in 16×16 fragments at writeback. The 32-query tile exchanges probabilities between lanes. The strict batch path restarts the tile grid for each row, clamps invalid queries and zero-fills out-of-row keys and values. Fused QKV dispatch, fused normalization and scaling, narrower residual projection tiles and pipelined reads reduce work on gfx1151. The original gfx12 path is excluded. See [NOTICE](NOTICE) for the modified files.
+This revision adds two single-row stages for 1–32 and 65–96 tokens. The server reports 30 compiled commands, including 26 embedding stages and four Q8_0 placement commands. At load time, these commands move the scale bytes and integer codes into device layouts for this checkpoint. The GGUF stays read-only.
+
+The batch path uses separate query tile origins and aligned K/V storage for each row. In the last layer, the single-row path computes the output tile containing the final token while retaining the full attention context. This package targets gfx1151. See [NOTICE](NOTICE) for the modified files.
 
 ## Attribution
 

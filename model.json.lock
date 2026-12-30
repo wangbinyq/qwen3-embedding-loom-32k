@@ -36,23 +36,23 @@
     },
     {
       "origin": "program/control.loom",
-      "size": 19881,
-      "sha256": "4d474db2e98d037d162d341956a4d61e1d26e2179d2e9a2148b1ef190b774c1c"
+      "size": 21251,
+      "sha256": "977257a596fd7935942578a9ce6e5e2bfb07a6ef316aeeede5502eea0376b7fc"
     },
     {
       "origin": "program/embed_gpu.loom",
-      "size": 323504,
-      "sha256": "b110cf5bee6f08b66d5946df6543d16b8aa7108f9c598ee07001219e590f50f2"
+      "size": 1432827,
+      "sha256": "f7730fdb9c7afac30b89c589e622475732693c48a8b6fa6eaee66c1fc8457b9d"
     },
     {
       "origin": "program/prepare.loom",
-      "size": 12450,
-      "sha256": "798a23e966b345d57635f8b9ac3d612c5f3565fd03624f27d3d8cd097b48e2d3"
+      "size": 13600,
+      "sha256": "a5657957c6481f238dbcad9c289d9fc5a00b428c83bbd9de290b780b15b68b54"
     },
     {
       "origin": "program/weights.loom",
-      "size": 121,
-      "sha256": "fb3c96e131283f9f78f45b2fff79bd3b2e86f292e012f1f37d752e15edafc916"
+      "size": 3438,
+      "sha256": "9389f0fac50f511741cb2e3503dddfc91b21996bfa462ce7184a8191346f3ff9"
     }
   ]
 }

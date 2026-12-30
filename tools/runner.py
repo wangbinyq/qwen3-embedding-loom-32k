@@ -105,10 +105,11 @@ def wait_ready(engine, proc):
             require(loom["registration"] != "failed", str(loom.get("error")))
             if loom["registration"] == "ready":
                 report = loom["compilation"]
-                require(report["commands"] == 24 and report["errors"] == 0,
+                require(report["commands"] == 30 and report["errors"] == 0,
                         "Unexpected program or compiler error")
                 require(proc.poll() is None, "Test listener exited")
-                print(f"Ready on loopback port {engine.port}, 24 stages", file=sys.stderr)
+                print(f"Ready on loopback port {engine.port}, "
+                      "26 embedding stages + 4 Q8_0 placement commands", file=sys.stderr)
                 return
         time.sleep(0.1)
     raise TimeoutError("Model did not become ready in 120 seconds")

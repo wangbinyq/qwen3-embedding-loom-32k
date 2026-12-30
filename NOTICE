@@ -25,3 +25,9 @@ and capacity routing. The GPU program keeps Q8_0 and adds tiled KV layout,
 probability exchange, fused normalization, QKV dispatch and software pipelining.
 The serve.json deployment selects the embedding preset and a short model ID.
 The strict variant starts a new attention query tile for each row and excludes other rows in all K and V loads.
+
+Further changes on 2026-12-30, Apache-2.0
+Updated all four Loom programs, model.json, model.json.lock and the local
+test runner for gfx1151. Device preparation rearranges the original Q8_0
+blocks. Single-row routing includes two additional short-input stages.
+Packed execution aligns each row independently and preserves strict isolation.

@@ -2,9 +2,38 @@
 
 The test machine used an AMD Ryzen AI Max+ 395, Radeon 8060S (gfx1151), Linux x86-64. HRX Loom 0.3.0 ran Q8_0 with four workers and a fixed pool. The machine had other workloads. Each duration covers a synchronous loopback HTTP request through JSON decoding. Inputs are synthetic and include one EOS per row. Models process the full input with no chunk averaging, truncation or output memoization.
 
-## This release (strict)
+## Paired measurements for `f7730fdb`
 
-One isolated server per suite. Run the following from the checkout in the environment described in the [README](README.md). Each optional output file must be new.
+The strict baseline is commit `bf9e5c0b4c5c25d5c05827d46917a3a17ccdb5d5`. Each pair used identical input in the same session. Three independent local processes ran the original 32K adaptation, strict and this revision. Requests ran serially, rotating ports and order across process starts. Timings exclude warm-ups and gateway traffic. Each batch takes one request. Counts below are per model and length.
+
+- Short inputs used six starts, 36 warm-ups and 180 measured requests.
+- Long inputs used three starts, three warm-ups and six measured requests.
+- Eight-row and 64-row batches used three starts each, with 9 and 3 warm-ups respectively.
+
+| Tokens per row incl. EOS | Rows | Samples | Strict P50 ms | This P50 ms | This P95 ms | This range ms |
+|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 1 | 180 | 6.403 | 5.251 | 7.486 | 4.382–9.716 |
+| 20 | 1 | 180 | 6.207 | 5.391 | 7.599 | 4.378–10.096 |
+| 45 | 1 | 180 | 6.592 | 6.011 | 8.840 | 5.044–12.782 |
+| 85 | 1 | 180 | 9.580 | 8.036 | 10.521 | 6.380–15.531 |
+| 8192 | 1 | 6 | 977.827 | 768.029 | 795.727 | 718.978–804.146 |
+| 16384 | 1 | 6 | 2733.616 | 2151.262 | 2284.344 | 2028.475–2305.228 |
+| 20213 | 1 | 6 | 3763.767 | 2903.410 | 3051.941 | 2840.442–3064.469 |
+| 32768 | 1 | 6 | 8196.127 | 6483.226 | 6749.307 | 6252.981–6782.988 |
+| 20 | 8 | 54 | 26.184 | 24.252 | 32.163 | 15.991–34.099 |
+| 85 | 8 | 54 | 61.829 | 54.377 | 69.957 | 42.013–77.857 |
+| 7 | 64 | 18 | 89.896 | 80.056 | 101.340 | 75.547–104.799 |
+| 20 | 64 | 18 | 153.301 | 128.142 | 155.824 | 123.236–161.027 |
+| 45 | 64 | 18 | 272.832 | 218.038 | 252.021 | 210.908–262.587 |
+| 85 | 64 | 18 | 466.035 | 368.261 | 385.104 | 359.108–413.121 |
+
+At 32,768 tokens this revision took 6252.981, 6438.356, 6415.260, 6648.262, 6528.096 and 6782.988 ms. The median fell from 8196.127 to 6483.226 ms (20.9% lower). All six paired requests finished faster. The ratio of medians was 1.26× and the median of the six paired ratios was 1.27×. P95 uses linear interpolation and is close to the maximum for six observations. Load and process startup affect timings. For example, the new program took a median 1317.714 ms to prepare across the three long-suite starts, versus 907.121 ms for strict.
+
+Full JSON vectors matched strict element for element for 864 short, 36 long, 1,008 eight-row and 5,376 64-row outputs, including warm-ups. The 5,472 measured batch rows also matched per-row runs. Separate checks covered 46 boundary lengths and 30 changes to neighboring rows. Synthetic results cannot establish application retrieval quality.
+
+## Repeating local checks
+
+From the environment and prepared directory in the [README](README.md), run any of these commands. The tool starts one server and writes a new file for each run.
 
 ```bash
 python tools/benchmark.py ../qwen3-runtime --suite short --output short.jsonl
@@ -12,44 +41,8 @@ python tools/benchmark.py ../qwen3-runtime --suite batch --output batch.jsonl
 python tools/benchmark.py ../qwen3-runtime --suite long --output long.jsonl
 ```
 
-Warm-ups per length are 6 short, 3 batch and 1 long. Measured requests use distinct inputs. Batch times cover all eight rows in one request. The last column divides rows per request by the median request duration. P95 and P99 use linear interpolation. For six samples they are close to the maximum.
-
-| Tokens per row | Rows | Samples | P50 ms | P95 ms | P99 ms | CV | Rows/s |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 7 | 1 | 120 | 6.053 | 8.936 | 9.772 | 18.0% | 165.20 |
-| 20 | 1 | 120 | 6.520 | 8.892 | 9.272 | 16.6% | 153.38 |
-| 45 | 1 | 120 | 6.288 | 9.116 | 9.599 | 17.0% | 159.04 |
-| 85 | 1 | 120 | 9.385 | 11.953 | 12.164 | 13.5% | 106.55 |
-| 20 | 8 | 18 | 17.949 | 21.385 | 21.577 | 8.5% | 445.71 |
-| 85 | 8 | 18 | 47.441 | 49.323 | 49.608 | 3.5% | 168.63 |
-| 8192 | 1 | 6 | 927.667 | 960.078 | 960.901 | 3.8% | 1.08 |
-| 16384 | 1 | 6 | 2543.042 | 2632.308 | 2641.285 | 2.1% | 0.39 |
-| 20213 | 1 | 6 | 3582.054 | 3666.199 | 3666.683 | 2.0% | 0.28 |
-| 32768 | 1 | 6 | 7802.838 | 7941.993 | 7950.704 | 1.2% | 0.13 |
-
-## Earlier paired experiment
-
-The earlier **candidate** used the same single-row program as strict. Its packed kernel retained the original 32K implementation’s row grouping. This repository ships only **strict**, which removes the measured sensitivity to neighboring rows. The comparison baseline below was an earlier 32K adaptation of the upstream 4K model. Neither previous build is bundled.
-
-For each input, three servers were resident together and received identical text in rotating order, using all six permutations. The reference was llama.cpp build 13741, ROCm0, GPU offload of all layers, Flash Attention on, last pooling, batch and microbatch both 2048, one slot, RAM cache disabled, context shifting disabled. Context size and the process-local qwen3.context_length were both 33024 to leave headroom for a full 32768. The disk checkpoint was unchanged.
-
-| Tokens | Pairs | Original 32K P50 ms | Candidate P50 ms | llama.cpp P50 ms | Original / candidate | llama / candidate |
-|---:|---:|---:|---:|---:|---:|---:|
-| 7 | 120 | 7.66 | 5.95 | 10.24 | 1.29× | 1.72× |
-| 20 | 120 | 7.76 | 5.97 | 11.18 | 1.30× | 1.87× |
-| 45 | 120 | 8.10 | 6.16 | 11.97 | 1.31× | 1.94× |
-| 85 | 120 | 15.47 | 10.62 | 18.66 | 1.46× | 1.76× |
-| 8192 | 6 | 1973.35 | 966.20 | 2469.38 | 2.04× | 2.56× |
-| 16384 | 6 | 7006.12 | 2640.82 | 7438.85 | 2.65× | 2.82× |
-| 20213 | 6 | 12145.75 | 3728.97 | 11036.29 | 3.26× | 2.96× |
-| 32768 | 6 | 36405.50 | 8051.87 | 26533.99 | 4.52× | 3.30× |
-
-Candidate beat both baselines in all 24 long pairs. The candidate and original single-row output vectors matched element for element in 480 short and 24 long comparisons. A subsequent strict replay matched all 24 long vectors. For batches, strict matched 336 independently computed original rows including warm-ups. Small deviations from the original packed result are expected.
-
-A separate round of 120 pairs per short length under heavier load measured strict medians of 15.72, 15.77, 16.13 and 20.52 ms, respectively, versus 20.11, 20.43, 20.54 and 30.72 ms for the simultaneous original baseline. Individual peaks can still be slower. Do not divide numbers from different runs to infer speedups. No 100× speedup was achieved.
-
-To compare against your own local servers, add --baseline-port and/or --reference-port to the benchmark command. Set --baseline-model and --reference-model to their registered IDs. The script starts only strict and targets loopback addresses. Use --offset 96000 --reverse to reproduce the second short series. The timing tool records raw durations, vector and input hashes, and cosine similarity for optional comparisons.
+The tool's defaults cover 120 short, 18 eight-row and six long requests per length, after 6, 3 and 1 warm-ups respectively. These commands give a single-start check. The table above used multiple starts and an additional 64-row suite. Use `--baseline-port` and `--baseline-model qwen3-embedding-0.6b` for an existing loopback server running the previous checkout. The JSON key `strict` still denotes the runtime started by the tool, which is the current revision when invoked here. Only compare paired timings within a run.
 
 ## Numerical limits
 
-In the earlier comparison, 9 of 24 long vectors had cosine similarity below 0.995 versus llama.cpp. The minimum was 0.972240 for a 32K random-word stress input. The original 32K implementation had the same difference. On eight synthetic probes against those 24 long documents, top-1 matched the original in 8/8 cases and llama.cpp in 5/8. These are agreement checks without real-world relevance labels. Evaluate retrieval on your own distribution before mixing representations.
+In a separate historical comparison of an earlier 32K candidate, 9 of 24 long vectors had cosine similarity below 0.995 versus llama.cpp. The minimum was 0.972240 for a 32K random-word stress input. The original 32K implementation had the same difference. On eight synthetic probes against those 24 long documents, top-1 matched the original in 8/8 cases and llama.cpp in 5/8. These are agreement checks without real-world relevance labels. Evaluate retrieval on your own distribution before mixing representations.

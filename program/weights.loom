@@ -1,4 +1,73 @@
+// Pass through embedding and f32 vectors. Uppercase selects the Q8_0 pack command.
+// The borrowed read-only key includes one private prefix byte; the GGUF key does not.
+func.decl import("weights") @input(%source: i32, %key: buffer, %key_offset: i64, %key_length: i64, %offset: i64, %length: i64, %alignment: i64) -> (i64)
+func.decl import("prepare") @stage(%root: buffer, %tag: i64) -> (i32)
 func.def public @prepare_weight(%key: buffer) -> (i64) {
-  %bytes = scalar.constant 0 : i64
-  func.return %bytes : i64
+  %z = index.constant 0 : offset
+  %zero = scalar.constant 0 : i64
+  %one = scalar.constant 1 : i64
+  %src = scalar.constant 0 : i32
+  %align = scalar.constant 64 : i64
+  %letter = buffer.load.i8.u %key[%z]
+  %ext = buffer.length %key
+  %cnt = index.cast %ext : offset to i64
+  %len = scalar.subi %cnt, %one : i64
+  %idA = scalar.constant 65 : i32
+  %eqA = scalar.cmpi eq, %letter, %idA : i32
+  %rA = scf.if %eqA -> (i64) {
+    %sizeA = scalar.constant 4456448 : i64
+    %sizeQ = scalar.constant 2228224 : i64
+    %sizeKV = scalar.constant 1114112 : i64
+    %offA = func.call @input(%src, %key, %one, %len, %zero, %sizeQ, %align) : (i32, buffer, i64, i64, i64, i64, i64) -> (i64)
+    // The last eight key bytes are q.weight. Adapt a private copy twice.
+    %count8 = index.constant 8 : offset
+    %key_pos = index.sub %ext, %count8 : offset
+    %k = scalar.constant 107 : i32
+    %v = scalar.constant 118 : i32
+    %scratch = buffer.alloca<private> align(1) %ext : buffer
+    buffer.copy %key[%z], %scratch[%z], %ext
+    buffer.store.i8 %k, %scratch[%key_pos]
+    %offK = func.call @input(%src, %scratch, %one, %len, %zero, %sizeKV, %align) : (i32, buffer, i64, i64, i64, i64, i64) -> (i64)
+    buffer.store.i8 %v, %scratch[%key_pos]
+    %offV = func.call @input(%src, %scratch, %one, %len, %zero, %sizeKV, %align) : (i32, buffer, i64, i64, i64, i64, i64) -> (i64)
+    %nameA = buffer.constant utf8("packA") : buffer
+    %stageA = func.call @stage(%nameA, %zero) : (buffer, i64) -> (i32)
+    scf.yield %sizeA : i64
+  } else {
+    scf.yield %zero : i64
+  }
+  %idC = scalar.constant 67 : i32
+  %eqC = scalar.cmpi eq, %letter, %idC : i32
+  %rC = scf.if %eqC -> (i64) {
+    %sizeC = scalar.constant 2228224 : i64
+    %offC = func.call @input(%src, %key, %one, %len, %zero, %sizeC, %align) : (i32, buffer, i64, i64, i64, i64, i64) -> (i64)
+    %nameC = buffer.constant utf8("packC") : buffer
+    %stageC = func.call @stage(%nameC, %zero) : (buffer, i64) -> (i32)
+    scf.yield %sizeC : i64
+  } else {
+    scf.yield %rA : i64
+  }
+  %idD = scalar.constant 68 : i32
+  %eqD = scalar.cmpi eq, %letter, %idD : i32
+  %rD = scf.if %eqD -> (i64) {
+    %sizeD = scalar.constant 3342336 : i64
+    %offD = func.call @input(%src, %key, %one, %len, %zero, %sizeD, %align) : (i32, buffer, i64, i64, i64, i64, i64) -> (i64)
+    %nameD = buffer.constant utf8("packD") : buffer
+    %stageD = func.call @stage(%nameD, %zero) : (buffer, i64) -> (i32)
+    scf.yield %sizeD : i64
+  } else {
+    scf.yield %rC : i64
+  }
+  %idE = scalar.constant 69 : i32
+  %eqE = scalar.cmpi eq, %letter, %idE : i32
+  %rE = scf.if %eqE -> (i64) {
+    %sizeE = scalar.constant 3342336 : i64
+    %offE = func.call @input(%src, %key, %one, %len, %zero, %sizeE, %align) : (i32, buffer, i64, i64, i64, i64, i64) -> (i64)
+    %nameE = buffer.constant utf8("packE") : buffer
+    %stageE = func.call @stage(%nameE, %zero) : (buffer, i64) -> (i32)
+    scf.yield %sizeE : i64
+  } else {
+    scf.yield %rD : i64
+  }
+  func.return %rE : i64
 }

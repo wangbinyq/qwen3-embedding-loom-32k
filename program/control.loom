@@ -30,8 +30,8 @@ func.def public @embedding_prepare_request_v1(%state: buffer, %request: buffer) 
   %c4_i64 = scalar.constant 4 : i64
 
   %header = buffer.view %request[%origin] : buffer -> view<2xi64>
-  %state_view = buffer.view %state[%origin] : buffer -> view<26xi32>
-  %limit32 = view.load %state_view[0] : view<26xi32> -> i32
+  %state_view = buffer.view %state[%origin] : buffer -> view<27xi32>
+  %limit32 = view.load %state_view[0] : view<27xi32> -> i32
   %limit = scalar.extui %limit32 : i32 to i64
 
   %requested = view.load %header[0] : view<2xi64> -> i64
@@ -229,13 +229,29 @@ func.def public @embedding_prepare_batch_v1(%state: buffer, %tags: buffer, %batc
       func.call @check(%in_range) : (i1)
       %ids = buffer.view %packed[%source_ids] : buffer -> view<[%length]xi32>
 
+      // Row index in the upper bits. Positions in [0, 32767] retain all 15 low bits.
+      %radix = index.constant 32768 : index
+      %rown = index.mul %row, %radix : index
+      // Distinct ranges start at floor(cursor / Q) + row. Empty slots stay zero.
+      %qchunk = index.constant 64 : index
+      %tile0 = index.div %cursor, %qchunk : index
+      %tile_first = index.add %tile0, %row : index
+      scf.for %pb = [%c0 to %length step %qchunk] {
+        %qb = index.div %pb, %qchunk : index
+        %slot0 = index.add %tile_first, %qb : index
+        %slot_b = index.assume %slot0 [range(%slot0, 0, 574)] : index
+        %query_start = index.add %cursor, %pb : index
+        %sentinel = index.add %query_start, %c1 : index
+        %sentinel32 = index.cast %sentinel : index to i32
+        view.store %sentinel32, %v_starts[%slot_b] : i32, view<32768xi32>
+      }
       scf.for %position = [%c0 to %length step %c1] {
         %slot_value = index.add %cursor, %position : index
         %slot = index.assume %slot_value [range(%slot_value, 0, 32767)] : index
         %id = view.load %ids[%position] : view<[%length]xi32> -> i32
-        %position32 = index.cast %position : index to i32
+        %packed_position = index.add %rown, %position : index
+        %position32 = index.cast %packed_position : index to i32
         view.store %id, %v_ids[%slot] : i32, view<32768xi32>
-        view.store %cursor32, %v_starts[%slot] : i32, view<32768xi32>
         view.store %position32, %v_pos[%slot] : i32, view<32768xi32>
       }
 
@@ -267,55 +283,55 @@ func.def public @embedding_prepare_batch_v1(%state: buffer, %tags: buffer, %batc
   view.store %num_seqs32, %hdr[2] : i32, view<16xi32>
 
   // Every row in the finite batch is counted, including co-scheduled requests.
-  %state_view = buffer.view %state[%origin] : buffer -> view<26xi32>
+  %state_view = buffer.view %state[%origin] : buffer -> view<27xi32>
   %one = scalar.constant 1 : i32
   %alone = scalar.cmpi eq, %num_seqs32, %one : i32
-  %a64 = view.load %state_view[1] : view<26xi32> -> i32
-  %b64 = view.load %state_view[13] : view<26xi32> -> i32
+  %a64 = view.load %state_view[1] : view<27xi32> -> i32
+  %b64 = view.load %state_view[13] : view<27xi32> -> i32
   %s64 = scf.select %alone, %a64, %b64 : i32
   %t64 = scalar.constant 64 : i32
-  %a128 = view.load %state_view[2] : view<26xi32> -> i32
-  %b128 = view.load %state_view[14] : view<26xi32> -> i32
+  %a128 = view.load %state_view[2] : view<27xi32> -> i32
+  %b128 = view.load %state_view[14] : view<27xi32> -> i32
   %s128 = scf.select %alone, %a128, %b128 : i32
   %t128 = scalar.constant 128 : i32
-  %a256 = view.load %state_view[3] : view<26xi32> -> i32
-  %b256 = view.load %state_view[15] : view<26xi32> -> i32
+  %a256 = view.load %state_view[3] : view<27xi32> -> i32
+  %b256 = view.load %state_view[15] : view<27xi32> -> i32
   %s256 = scf.select %alone, %a256, %b256 : i32
   %t256 = scalar.constant 256 : i32
-  %a640 = view.load %state_view[4] : view<26xi32> -> i32
-  %b640 = view.load %state_view[16] : view<26xi32> -> i32
+  %a640 = view.load %state_view[4] : view<27xi32> -> i32
+  %b640 = view.load %state_view[16] : view<27xi32> -> i32
   %s640 = scf.select %alone, %a640, %b640 : i32
   %t640 = scalar.constant 640 : i32
-  %a1024 = view.load %state_view[5] : view<26xi32> -> i32
-  %b1024 = view.load %state_view[17] : view<26xi32> -> i32
+  %a1024 = view.load %state_view[5] : view<27xi32> -> i32
+  %b1024 = view.load %state_view[17] : view<27xi32> -> i32
   %s1024 = scf.select %alone, %a1024, %b1024 : i32
   %t1024 = scalar.constant 1024 : i32
-  %a2048 = view.load %state_view[6] : view<26xi32> -> i32
-  %b2048 = view.load %state_view[18] : view<26xi32> -> i32
+  %a2048 = view.load %state_view[6] : view<27xi32> -> i32
+  %b2048 = view.load %state_view[18] : view<27xi32> -> i32
   %s2048 = scf.select %alone, %a2048, %b2048 : i32
   %t2048 = scalar.constant 2048 : i32
-  %a4096 = view.load %state_view[7] : view<26xi32> -> i32
-  %b4096 = view.load %state_view[19] : view<26xi32> -> i32
+  %a4096 = view.load %state_view[7] : view<27xi32> -> i32
+  %b4096 = view.load %state_view[19] : view<27xi32> -> i32
   %s4096 = scf.select %alone, %a4096, %b4096 : i32
   %t4096 = scalar.constant 4096 : i32
-  %a8192 = view.load %state_view[8] : view<26xi32> -> i32
-  %b8192 = view.load %state_view[20] : view<26xi32> -> i32
+  %a8192 = view.load %state_view[8] : view<27xi32> -> i32
+  %b8192 = view.load %state_view[20] : view<27xi32> -> i32
   %s8192 = scf.select %alone, %a8192, %b8192 : i32
   %t8192 = scalar.constant 8192 : i32
-  %a16384 = view.load %state_view[9] : view<26xi32> -> i32
-  %b16384 = view.load %state_view[21] : view<26xi32> -> i32
+  %a16384 = view.load %state_view[9] : view<27xi32> -> i32
+  %b16384 = view.load %state_view[21] : view<27xi32> -> i32
   %s16384 = scf.select %alone, %a16384, %b16384 : i32
   %t16384 = scalar.constant 16384 : i32
-  %a20480 = view.load %state_view[10] : view<26xi32> -> i32
-  %b20480 = view.load %state_view[22] : view<26xi32> -> i32
+  %a20480 = view.load %state_view[10] : view<27xi32> -> i32
+  %b20480 = view.load %state_view[22] : view<27xi32> -> i32
   %s20480 = scf.select %alone, %a20480, %b20480 : i32
   %t20480 = scalar.constant 20480 : i32
-  %a24576 = view.load %state_view[11] : view<26xi32> -> i32
-  %b24576 = view.load %state_view[23] : view<26xi32> -> i32
+  %a24576 = view.load %state_view[11] : view<27xi32> -> i32
+  %b24576 = view.load %state_view[23] : view<27xi32> -> i32
   %s24576 = scf.select %alone, %a24576, %b24576 : i32
   %t24576 = scalar.constant 24576 : i32
-  %a32768 = view.load %state_view[12] : view<26xi32> -> i32
-  %b32768 = view.load %state_view[24] : view<26xi32> -> i32
+  %a32768 = view.load %state_view[12] : view<27xi32> -> i32
+  %b32768 = view.load %state_view[24] : view<27xi32> -> i32
   %s32768 = scf.select %alone, %a32768, %b32768 : i32
   %t32768 = scalar.constant 32768 : i32
   %le24576 = scalar.cmpi ule, %active_tokens32, %t24576 : i32
@@ -350,7 +366,17 @@ func.def public @embedding_prepare_batch_v1(%state: buffer, %tags: buffer, %batc
   %pick128 = scf.select %le128, %s128, %pick256 : i32
   %le64 = scalar.cmpi ule, %active_tokens32, %t64 : i32
   %padded32 = scf.select %le64, %t64, %p128 : i32
-  %stage = scf.select %le64, %s64, %pick128 : i32
+  %u32 = view.load %state_view[25] : view<27xi32> -> i32
+  %u96 = view.load %state_view[26] : view<27xi32> -> i32
+  %t32s = scalar.constant 32 : i32
+  %t96s = scalar.constant 96 : i32
+  %le32s = scalar.cmpi ule, %active_tokens32, %t32s : i32
+  %le96s = scalar.cmpi ule, %active_tokens32, %t96s : i32
+  %small32 = scalar.andi %alone, %le32s : i1
+  %small96 = scalar.andi %alone, %le96s : i1
+  %first64 = scf.select %small32, %u32, %s64 : i32
+  %beyond64 = scf.select %small96, %u96, %pick128 : i32
+  %stage = scf.select %le64, %first64, %beyond64 : i32
   view.store %padded32, %hdr[1] : i32, view<16xi32>
   func.return %stage, %payload, %plan : i32, buffer, buffer
 }

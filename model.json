@@ -75,7 +75,7 @@
   },
   "variants": {
     "q8_0": {
-      "description": "RDNA3 WMMA, fused normalization and projection with 24 stages. Only tested on gfx1151.",
+      "description": "RDNA3 WMMA, 26 embedding stages and 4 on-device Q8_0 placement commands. Local gfx1151 research.",
       "services": {
         "embed": {
           "programs": [
@@ -120,7 +120,7 @@
       },
       "memory": {
         "weights_bytes": 639150592,
-        "workload": "Shared Q8_0 GGUF plus 32776 scratch bytes per padded token (1024.25 MiB at 32768), excluding runtime and allocator overhead."
+        "workload": "Read-only Q8_0 GGUF. 32776 scratch bytes per padded token plus up to 4 MiB for row-aligned KV. Excludes cold staging and runtime overhead."
       }
     }
   }
