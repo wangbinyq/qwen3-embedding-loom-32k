@@ -1,0 +1,8 @@
+{
+  "name": "qwen3-embedding-0.6b",
+  "model": {
+    "path": "model.json",
+    "preset": "embedding"
+  },
+  "definition": {"kind": "embedding"}
+}

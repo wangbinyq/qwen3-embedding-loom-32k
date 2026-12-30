@@ -1,0 +1,127 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ROCm/hrx-system/main/loom/py/loom/model/model-card.v1.schema.json",
+  "schema_version": 1,
+  "model": {
+    "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+    "name": "Qwen3 Embedding 0.6B, local gfx1151 performance experiment",
+    "description": "Experimental 32K Q8_0. Single-row packed KV and separately aligned multi-row attention on gfx1151.",
+    "origin": {
+      "kind": "hf",
+      "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728"
+    },
+    "license": "Apache-2.0"
+  },
+  "origins": {
+    "checkpoint": {
+      "kind": "hf",
+      "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728"
+    },
+    "tokenizer": {
+      "kind": "hf",
+      "repository": "Qwen/Qwen3-Embedding-0.6B",
+      "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+    }
+  },
+  "programs": {
+    "source": {
+      "directory": "program",
+      "inputs": [
+        {
+          "path": "program/prepare.loom",
+          "data": [
+            "program/weights.loom"
+          ]
+        },
+        "program/control.loom"
+      ],
+      "libraries": [
+        "program/embed_gpu.loom"
+      ]
+    }
+  },
+  "services": {
+    "embed": {
+      "kind": "embedding",
+      "version": 1,
+      "options": [],
+      "interface": {
+        "input": [
+          "text",
+          "explicit token IDs"
+        ],
+        "output": {
+          "dtype": "f32",
+          "maximum_dimensions": 1024,
+          "normalization": "L2 normalization of the requested prefix"
+        },
+        "tokenization": "Text includes the publisher end token (<|endoftext|>); explicit token IDs are used as supplied.",
+        "query_format": "Instruct: {task description}\nQuery: {query}"
+      },
+      "constraints": {
+        "layers": 28,
+        "cohort": {
+          "token_capacity": 32768,
+          "sequence_capacity": 64,
+          "maximum_sequence_tokens": 32768
+        },
+        "dimensions": {
+          "minimum": 1,
+          "maximum": 1024
+        }
+      }
+    }
+  },
+  "variants": {
+    "q8_0": {
+      "description": "RDNA3 WMMA, fused normalization and projection with 24 stages. Only tested on gfx1151.",
+      "services": {
+        "embed": {
+          "programs": [
+            "source"
+          ],
+          "parameters": {
+            "model": {
+              "files": [
+                {
+                  "path": "parameter/Qwen3-Embedding-0.6B-Q8_0.gguf",
+                  "origin": "@checkpoint/Qwen3-Embedding-0.6B-Q8_0.gguf",
+                  "format": "gguf"
+                }
+              ]
+            }
+          },
+          "tokenizers": {
+            "text": {
+              "path": "tokenizer.json",
+              "origin": "@tokenizer/tokenizer.json",
+              "format": "huggingface-json"
+            }
+          }
+        }
+      }
+    }
+  },
+  "presets": {
+    "embedding": {
+      "service": "embed",
+      "variant": "q8_0",
+      "programs": "source",
+      "execution": {
+        "pending_requests": 64
+      },
+      "request": {
+        "input": [
+          "The library is open on Saturday.",
+          "A document about library hours."
+        ],
+        "dimensions": 1024
+      },
+      "memory": {
+        "weights_bytes": 639150592,
+        "workload": "Shared Q8_0 GGUF plus 32776 scratch bytes per padded token (1024.25 MiB at 32768), excluding runtime and allocator overhead."
+      }
+    }
+  }
+}

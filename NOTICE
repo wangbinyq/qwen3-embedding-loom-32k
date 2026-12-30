@@ -1,0 +1,27 @@
+Qwen3-Embedding-0.6B-GGUF on AMD HRX Loom, 32K adaptation for gfx1151
+License: Apache License 2.0 (see LICENSE).
+
+Loom package and GPU programs by aegisofpaean
+https://huggingface.co/aegisofpaean/Qwen3-Embedding-0.6B-GGUF-loom/tree/286c7b80dd7f98f1069a90b6c5c013eef7802490
+Package license and attribution:
+https://huggingface.co/aegisofpaean/Qwen3-Embedding-0.6B-GGUF-loom/blob/286c7b80dd7f98f1069a90b6c5c013eef7802490/README.md
+
+Unmodified Q8_0 GGUF and tokenizer by Qwen, Apache-2.0
+https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/tree/370f27d7550e0def9b39c1f16d3fbaa13aa67728
+https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/tree/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+The GGUF and tokenizer are external dependencies. Obtain them separately.
+
+Local modifications, 2026-12-29
+Changed model.json, model.json.lock and program/{prepare,control,embed_gpu}.loom.
+Added 32K sequence and cohort capacity, compact request packing, extra stages,
+bounded activation views, scratch reuse, compensated RoPE argument reduction
+and tiled gfx11 attention based on the upstream gfx12 implementation.
+Local tests, documentation and changes are provided under Apache-2.0.
+No upstream endorsement is implied.
+
+Additional local changes on 2026-12-30
+Specialized the GPU program for gfx1151 and changed prepare/control for row
+and capacity routing. The GPU program keeps Q8_0 and adds tiled KV layout,
+probability exchange, fused normalization, QKV dispatch and software pipelining.
+The serve.json deployment selects the embedding preset and a short model ID.
+The strict variant starts a new attention query tile for each row and excludes other rows in all K and V loads.

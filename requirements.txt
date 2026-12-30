@@ -1,0 +1,2 @@
+hrx-loom==0.3.0
+tokenizers==0.23.3
