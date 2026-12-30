@@ -41,8 +41,8 @@
     },
     {
       "origin": "program/embed_gpu.loom",
-      "size": 1432827,
-      "sha256": "f7730fdb9c7afac30b89c589e622475732693c48a8b6fa6eaee66c1fc8457b9d"
+      "size": 1494963,
+      "sha256": "3696ef94850873a9c5c498ea1bdbf476c4f2acfc57923752229d709e43d35350"
     },
     {
       "origin": "program/prepare.loom",

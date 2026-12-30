@@ -3,8 +3,8 @@
   "schema_version": 1,
   "model": {
     "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
-    "name": "Qwen3 Embedding 0.6B, local gfx1151 performance experiment",
-    "description": "Experimental 32K Q8_0. Single-row packed KV and separately aligned multi-row attention on gfx1151.",
+    "name": "Qwen3 Embedding 0.6B, local tuned 32K",
+    "description": "Local gfx1151 prototype with length-specific GEMMs, packed Q8_0, row-local KV and reordered query workgroups.",
     "origin": {
       "kind": "hf",
       "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
@@ -75,7 +75,7 @@
   },
   "variants": {
     "q8_0": {
-      "description": "RDNA3 WMMA, 26 embedding stages and 4 on-device Q8_0 placement commands. Local gfx1151 research.",
+      "description": "RDNA3 WMMA, 26 request stages and 4 on-device placement commands. Audited for this Q8_0 checkpoint on gfx1151.",
       "services": {
         "embed": {
           "programs": [
@@ -120,7 +120,7 @@
       },
       "memory": {
         "weights_bytes": 639150592,
-        "workload": "Read-only Q8_0 GGUF. 32776 scratch bytes per padded token plus up to 4 MiB for row-aligned KV. Excludes cold staging and runtime overhead."
+        "workload": "Read-only Q8_0 GGUF. 32776 scratch bytes per padded token plus up to 4 MiB for row-local KV. Excludes cold staging and runtime overhead."
       }
     }
   }

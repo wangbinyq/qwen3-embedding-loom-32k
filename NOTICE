@@ -31,3 +31,9 @@ Updated all four Loom programs, model.json, model.json.lock and the local
 test runner for gfx1151. Device preparation rearranges the original Q8_0
 blocks. Single-row routing includes two additional short-input stages.
 Packed execution aligns each row independently and preserves strict isolation.
+
+Version 0.3.0, 2026-12-30, Apache-2.0
+Changed program/embed_gpu.loom, model.json and model.json.lock from the
+previous revision. Matrix tile sizes depend on sequence length. The GPU
+program reorders query workgroups for long causal attention and retains
+the per-query key order, row isolation and original Q8_0 data.

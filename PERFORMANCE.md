@@ -1,35 +1,53 @@
-# Synthetic performance checks
+# v0.3.0 performance and validation
 
-The test machine used an AMD Ryzen AI Max+ 395, Radeon 8060S (gfx1151), Linux x86-64. HRX Loom 0.3.0 ran Q8_0 with four workers and a fixed pool. The machine had other workloads. Each duration covers a synchronous loopback HTTP request through JSON decoding. Inputs are synthetic and include one EOS per row. Models process the full input with no chunk averaging, truncation or output memoization.
+The 32,768-token confirmation run measured **4,934.572 ms** for v0.3.0 and **6,664.617 ms** for [strict](https://github.com/wangbinyq/qwen3-embedding-loom-32k/commit/bf9e5c0b4c5c25d5c05827d46917a3a17ccdb5d5). Each figure is the median of six measured requests. Median latency fell by 26.0% and all six pairs favored v0.3.0.
 
-## Paired measurements for `f7730fdb`
+## Single-row confirmation
 
-The strict baseline is commit `bf9e5c0b4c5c25d5c05827d46917a3a17ccdb5d5`. Each pair used identical input in the same session. Three independent local processes ran the original 32K adaptation, strict and this revision. Requests ran serially, rotating ports and order across process starts. Timings exclude warm-ups and gateway traffic. Each batch takes one request. Counts below are per model and length.
+The machine ran Linux x86-64 on an AMD Ryzen AI Max+ 395 with Radeon 8060S graphics (gfx1151). HRX Loom 0.3.0 used four workers and a fixed pool. All models used the same Q8_0 checkpoint, tokenizer and 1,024-dimensional output. Each synthetic text includes one EOS in its token count. Each measurement covers a synchronous loopback HTTP request through JSON decoding. The client contacted each server directly.
 
-- Short inputs used six starts, 36 warm-ups and 180 measured requests.
-- Long inputs used three starts, three warm-ups and six measured requests.
-- Eight-row and 64-row batches used three starts each, with 9 and 3 warm-ups respectively.
+The original 32K adaptation, strict and v0.3.0 ran in independent processes. Each received the same input, one at a time. Process starts rotated the ports and request order. Short lengths used six starts and 36 warm-ups per length. Long lengths used three starts and three warm-ups per length. The table excludes warm-ups. The machine was shared and a separate service received traffic during the long run. The measurements show the observed range on this machine. In particular, six observations give little information about tail latency.
 
-| Tokens per row incl. EOS | Rows | Samples | Strict P50 ms | This P50 ms | This P95 ms | This range ms |
+| Tokens per row incl. EOS | Rows | Samples | Strict P50 ms | v0.3.0 P50 ms | v0.3.0 P95 ms | v0.3.0 range ms |
 |---:|---:|---:|---:|---:|---:|---:|
-| 7 | 1 | 180 | 6.403 | 5.251 | 7.486 | 4.382–9.716 |
-| 20 | 1 | 180 | 6.207 | 5.391 | 7.599 | 4.378–10.096 |
-| 45 | 1 | 180 | 6.592 | 6.011 | 8.840 | 5.044–12.782 |
-| 85 | 1 | 180 | 9.580 | 8.036 | 10.521 | 6.380–15.531 |
-| 8192 | 1 | 6 | 977.827 | 768.029 | 795.727 | 718.978–804.146 |
-| 16384 | 1 | 6 | 2733.616 | 2151.262 | 2284.344 | 2028.475–2305.228 |
-| 20213 | 1 | 6 | 3763.767 | 2903.410 | 3051.941 | 2840.442–3064.469 |
-| 32768 | 1 | 6 | 8196.127 | 6483.226 | 6749.307 | 6252.981–6782.988 |
-| 20 | 8 | 54 | 26.184 | 24.252 | 32.163 | 15.991–34.099 |
-| 85 | 8 | 54 | 61.829 | 54.377 | 69.957 | 42.013–77.857 |
-| 7 | 64 | 18 | 89.896 | 80.056 | 101.340 | 75.547–104.799 |
-| 20 | 64 | 18 | 153.301 | 128.142 | 155.824 | 123.236–161.027 |
-| 45 | 64 | 18 | 272.832 | 218.038 | 252.021 | 210.908–262.587 |
-| 85 | 64 | 18 | 466.035 | 368.261 | 385.104 | 359.108–413.121 |
+| 7 | 1 | 180 | 4.631 | 3.855 | 8.059 | 3.439–9.314 |
+| 20 | 1 | 180 | 4.683 | 3.872 | 8.029 | 3.468–10.075 |
+| 45 | 1 | 180 | 4.805 | 4.312 | 8.849 | 3.805–9.636 |
+| 85 | 1 | 180 | 7.777 | 5.356 | 10.665 | 4.630–13.152 |
+| 8192 | 1 | 6 | 743.882 | 563.183 | 576.947 | 546.174–578.663 |
+| 16384 | 1 | 6 | 2101.808 | 1555.296 | 1658.515 | 1519.894–1688.537 |
+| 20213 | 1 | 6 | 2935.773 | 2138.975 | 2232.783 | 2089.537–2247.866 |
+| 32768 | 1 | 6 | 6664.617 | 4934.572 | 5165.332 | 4791.281–5181.556 |
 
-At 32,768 tokens this revision took 6252.981, 6438.356, 6415.260, 6648.262, 6528.096 and 6782.988 ms. The median fell from 8196.127 to 6483.226 ms (20.9% lower). All six paired requests finished faster. The ratio of medians was 1.26× and the median of the six paired ratios was 1.27×. P95 uses linear interpolation and is close to the maximum for six observations. Load and process startup affect timings. For example, the new program took a median 1317.714 ms to prepare across the three long-suite starts, versus 907.121 ms for strict.
+### All six 32,768-token pairs
 
-Full JSON vectors matched strict element for element for 864 short, 36 long, 1,008 eight-row and 5,376 64-row outputs, including warm-ups. The 5,472 measured batch rows also matched per-row runs. Separate checks covered 46 boundary lengths and 30 changes to neighboring rows. Synthetic results cannot establish application retrieval quality.
+| Pair | Strict ms | v0.3.0 ms |
+|---:|---:|---:|
+| 1 | 6654.874 | 5181.556 |
+| 2 | 6674.360 | 4985.538 |
+| 3 | 6633.363 | 5116.662 |
+| 4 | 6654.226 | 4791.281 |
+| 5 | 6677.309 | 4819.281 |
+| 6 | 6689.661 | 4883.606 |
+
+P95 uses linear interpolation. Server preparation across the three long-suite starts took a median 1,273.886 ms for v0.3.0 and 1,062.760 ms for strict. These times cover compilation and loading separately from the request timings.
+
+## Batch measurements
+
+A separate paired run used the same GPU program and locked assets. It included three starts per suite, with nine warm-ups per length for eight rows and three for 64 rows. Each duration covers the whole batch. Compare implementations within a row of the table.
+
+| Tokens per row incl. EOS | Rows | Samples | Strict P50 ms | v0.3.0 P50 ms | v0.3.0 P95 ms | v0.3.0 range ms |
+|---:|---:|---:|---:|---:|---:|---:|
+| 20 | 8 | 54 | 12.492 | 12.334 | 13.545 | 11.278–14.062 |
+| 85 | 8 | 54 | 36.706 | 33.459 | 34.305 | 31.582–35.953 |
+| 7 | 64 | 18 | 83.737 | 73.005 | 81.345 | 40.357–84.197 |
+| 20 | 64 | 18 | 130.377 | 112.977 | 123.054 | 72.828–148.562 |
+| 45 | 64 | 18 | 232.831 | 186.818 | 193.752 | 142.563–208.143 |
+| 85 | 64 | 18 | 377.995 | 304.380 | 327.669 | 273.502–358.822 |
+
+## Output agreement
+
+All 864 short and 36 long outputs in the single-row confirmation matched strict element for element, including warm-ups. All 1,008 eight-row and 5,376 64-row outputs also matched strict. The 5,472 measured batch rows matched independent single-row results. Additional tests covered 46 boundary lengths and 30 changes to neighboring rows. These are synthetic agreement checks. Retrieval quality for a specific application requires a representative evaluation set.
 
 ## Repeating local checks
 
@@ -41,8 +59,4 @@ python tools/benchmark.py ../qwen3-runtime --suite batch --output batch.jsonl
 python tools/benchmark.py ../qwen3-runtime --suite long --output long.jsonl
 ```
 
-The tool's defaults cover 120 short, 18 eight-row and six long requests per length, after 6, 3 and 1 warm-ups respectively. These commands give a single-start check. The table above used multiple starts and an additional 64-row suite. Use `--baseline-port` and `--baseline-model qwen3-embedding-0.6b` for an existing loopback server running the previous checkout. The JSON key `strict` still denotes the runtime started by the tool, which is the current revision when invoked here. Only compare paired timings within a run.
-
-## Numerical limits
-
-In a separate historical comparison of an earlier 32K candidate, 9 of 24 long vectors had cosine similarity below 0.995 versus llama.cpp. The minimum was 0.972240 for a 32K random-word stress input. The original 32K implementation had the same difference. On eight synthetic probes against those 24 long documents, top-1 matched the original in 8/8 cases and llama.cpp in 5/8. These are agreement checks without real-world relevance labels. Evaluate retrieval on your own distribution before mixing representations.
+The tool's defaults cover 120 short, 18 eight-row and six long requests per length, after 6, 3 and 1 warm-ups respectively. These commands give a single-start check. The measurements above used multiple starts and an additional 64-row suite. Use `--baseline-port` and `--baseline-model qwen3-embedding-0.6b` for an existing loopback server running the strict baseline. The JSON key `strict` still denotes the runtime started by the tool, which is the current revision when invoked here. Only compare paired timings within a run.
